@@ -200,6 +200,7 @@ namespace mechanism_configuration::v0
     parsers["ARRHENIUS"] = ArrheniusParser;
     parsers["TROE"] = TroeParser;
     parsers["TERNARY_CHEMICAL_ACTIVATION"] = TernaryChemicalActivationParser;
+    parsers["TERNARY_CHEMICAL_ACTIVATION_JPL19"] = TernaryChemicalActivationJPL19Parser;
     parsers["BRANCHED"] = BranchedParser;
     parsers["WENNBERG_NO_RO2"] = BranchedParser;
     parsers["TUNNELING"] = TunnelingParser;
@@ -266,6 +267,7 @@ namespace mechanism_configuration::v0
     set_gas_phase(mechanism.reactions.taylor_series);
     set_gas_phase(mechanism.reactions.troe);
     set_gas_phase(mechanism.reactions.ternary_chemical_activation);
+    set_gas_phase(mechanism.reactions.ternary_chemical_activation_jpl19);
     set_gas_phase(mechanism.reactions.tunneling);
     set_gas_phase(mechanism.reactions.user_defined);
     set_gas_phase(mechanism.reactions.lambda_rate_constant);

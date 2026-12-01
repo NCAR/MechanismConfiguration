@@ -17,7 +17,7 @@ namespace mechanism_configuration::v0
 
     std::vector<std::string_view> required = { keys::TYPE, keys::REACTANTS, keys::PRODUCTS };
     std::vector<std::string_view> optional = { keys::K0_A,   keys::K0_B,   keys::K0_C, keys::KINF_A,
-                                               keys::KINF_B, keys::KINF_C, keys::FC,   keys::N };
+                                               keys::KINF_B, keys::KINF_C, keys::FC,   keys::N, keys::MUSICA_NAME };
 
     auto validate = CheckSchema(object, required, optional);
     errors.insert(errors.end(), validate.begin(), validate.end());
@@ -77,6 +77,9 @@ namespace mechanism_configuration::v0
 
       parameters.reactants = reactants;
       parameters.products = products;
+      if (object[keys::MUSICA_NAME])
+        parameters.name = object[keys::MUSICA_NAME].as<std::string>();
+
       mechanism.reactions.ternary_chemical_activation.push_back(parameters);
     }
 

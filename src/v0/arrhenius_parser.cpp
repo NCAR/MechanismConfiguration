@@ -76,6 +76,9 @@ namespace mechanism_configuration::v0
       parameters.reactants = reactants;
       parameters.products = products;
 
+      if (object[keys::MUSICA_NAME])
+        parameters.name = object[keys::MUSICA_NAME].as<std::string>();
+
       mechanism.reactions.arrhenius.push_back(parameters);
     }
 

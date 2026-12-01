@@ -9,6 +9,7 @@ target_sources(mechanism_configuration
     arrhenius_parser.cpp
     troe_parser.cpp
     ternary_chemical_activation_parser.cpp
+    ternary_chemical_activation_jpl19_parser.cpp
     branched_parser.cpp
     tunneling_parser.cpp
     surface_parser.cpp
