@@ -5,7 +5,7 @@
       "type": "MECHANISM",
       "reactions": [
         {
-          "__my comment": {},
+          "__my comment": { "k0_A": 6.9e-33 },
           "type": "USER_DEFINED",
           "MUSICA name": "foo",
           "reactants": { 

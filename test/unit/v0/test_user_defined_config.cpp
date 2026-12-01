@@ -67,6 +67,11 @@ TEST(UserDefinedConfig, ParseConfig)
 
     // first reaction
     {
+      ASSERT_EQ(process_vector[0].unknown_properties.size(), 1);
+      const auto& comment = process_vector[0].unknown_properties.at("__my comment");
+      ASSERT_TRUE(comment.IsObject());
+      EXPECT_EQ(comment.AsObject().at("k0_A").AsDouble(), 6.9e-33);
+      EXPECT_EQ(process_vector[1].unknown_properties.size(), 0);
       EXPECT_EQ(process_vector[0].reactants.size(), 2);
       EXPECT_EQ(process_vector[0].reactants[0].name, "foo");
       EXPECT_EQ(process_vector[0].reactants[0].coefficient, 1.0);

@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include "detail/constants.hpp"
+#include "detail/property_value.hpp"
 #include "detail/schema.hpp"
 #include "detail/v0/keys.hpp"
 #include "detail/v0/parser.hpp"
@@ -37,6 +38,12 @@ namespace mechanism_configuration::v0
       types::UserDefined user_defined = {
         .scaling_factor = scaling_factor, .reactants = reactants, .products = products, .name = name
       };
+      for (const auto& item : object)
+      {
+        auto key = item.first.as<std::string>();
+        if (key.starts_with("__"))
+          user_defined.unknown_properties[key] = ToPropertyValue(item.second);
+      }
       mechanism.reactions.user_defined.push_back(user_defined);
     }
 

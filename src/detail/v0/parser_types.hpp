@@ -28,7 +28,6 @@ namespace mechanism_configuration::v0
   Errors PhotolysisParser(Mechanism& mechanism, const YAML::Node& object);
   Errors SurfaceParser(Mechanism& mechanism, const YAML::Node& object);
   Errors TernaryChemicalActivationParser(Mechanism& mechanism, const YAML::Node& object);
-  Errors TernaryChemicalActivationJPL19Parser(Mechanism& mechanism, const YAML::Node& object);
   Errors TroeParser(Mechanism& mechanism, const YAML::Node& object);
   Errors TunnelingParser(Mechanism& mechanism, const YAML::Node& object);
   Errors UserDefinedParser(Mechanism& mechanism, const YAML::Node& object);

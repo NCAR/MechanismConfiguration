@@ -58,10 +58,4 @@ namespace mechanism_configuration::v0::keys
   inline constexpr std::string_view KINF_B = "kinf_B";
   inline constexpr std::string_view KINF_C = "kinf_C";
   inline constexpr std::string_view FC = "Fc";
-  inline constexpr std::string_view K0_D = "k0_D";
-  inline constexpr std::string_view KINF_D = "kinf_D";
-  inline constexpr std::string_view KINT_A = "kint_A";
-  inline constexpr std::string_view KINT_B = "kint_B";
-  inline constexpr std::string_view KINT_C = "kint_C";
-  inline constexpr std::string_view KINT_D = "kint_D";
 }  // namespace mechanism_configuration::v0::keys
