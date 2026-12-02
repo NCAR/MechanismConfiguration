@@ -11,6 +11,7 @@
 #include <filesystem>
 #include <iostream>
 #include <string>
+#include <vector>
 
 using namespace mechanism_configuration;
 
@@ -21,7 +22,7 @@ TEST(Parse, ConfigurationWithoutVersionFallsBackToV0)
     auto parsed = Parse("examples/v0/config" + extension);
     EXPECT_TRUE(parsed);
     if (parsed)
-      EXPECT_EQ(parsed->version.major, 0);
+      EXPECT_EQ(parsed.mechanism->version.major, 0);
   }
 }
 
@@ -31,11 +32,72 @@ TEST(Parse, ParsesFullV1Configuration)
   {
     auto parsed = Parse("examples/v1/full_configuration" + extension);
     if (!parsed)
-      for (const auto& [code, message] : parsed.error())
+      for (const auto& [code, message, path] : parsed.errors)
         std::cout << message << std::endl;
     EXPECT_TRUE(parsed);
     if (parsed)
-      EXPECT_EQ(parsed->version.major, 1);
+      EXPECT_EQ(parsed.mechanism->version.major, 1);
+  }
+}
+
+TEST(Parse, ParsesTheExampleForEachV1MinorVersion)
+{
+  struct Example
+  {
+    std::string path;
+    unsigned int minor;
+    bool has_aerosol;
+    bool has_emissions;
+  };
+  const std::vector<Example> examples = {
+    { "examples/v1/1.0/config.yaml", 0, false, false },      { "examples/v1/1.0/config.json", 0, false, false },
+    { "examples/v1/1.1/yaml/config.yaml", 1, false, false }, { "examples/v1/1.1/json/config.json", 1, false, false },
+    { "examples/v1/1.2/config.yaml", 2, true, false },       { "examples/v1/1.2/config.json", 2, true, false },
+    { "examples/v1/1.3/config.yaml", 3, true, true },        { "examples/v1/1.3/config.json", 3, true, true },
+    { "examples/v1/1.4/config.yaml", 4, true, true },        { "examples/v1/1.4/config.json", 4, true, true },
+  };
+
+  for (const auto& example : examples)
+  {
+    auto parsed = Parse(example.path);
+    if (!parsed)
+      for (const auto& [code, message, path] : parsed.errors)
+        std::cout << message << std::endl;
+    ASSERT_TRUE(parsed) << example.path;
+
+    const Mechanism& mechanism = *parsed.mechanism;
+    EXPECT_EQ(mechanism.version.major, 1) << example.path;
+    EXPECT_EQ(mechanism.version.minor, example.minor) << example.path;
+
+    // Each example has every gas-phase reaction type.
+    const auto& reactions = mechanism.reactions;
+    EXPECT_EQ(reactions.arrhenius.size(), 2) << example.path;
+    EXPECT_EQ(reactions.branched.size(), 1) << example.path;
+    EXPECT_EQ(reactions.emission.size(), 1) << example.path;
+    EXPECT_EQ(reactions.first_order_loss.size(), 1) << example.path;
+    EXPECT_EQ(reactions.lambda_rate_constant.size(), 1) << example.path;
+    EXPECT_EQ(reactions.photolysis.size(), 1) << example.path;
+    EXPECT_EQ(reactions.surface.size(), 1) << example.path;
+    EXPECT_EQ(reactions.taylor_series.size(), 1) << example.path;
+    EXPECT_EQ(reactions.ternary_chemical_activation.size(), 1) << example.path;
+    // The JPL-19 ternary chemical activation type is new in 1.4.
+    EXPECT_EQ(reactions.ternary_chemical_activation_jpl19.size(), example.minor >= 4 ? 1 : 0) << example.path;
+    EXPECT_EQ(reactions.troe.size(), 1) << example.path;
+    EXPECT_EQ(reactions.tunneling.size(), 1) << example.path;
+    EXPECT_EQ(reactions.user_defined.size(), 1) << example.path;
+
+    // The aerosol examples have every representation, process, and constraint type.
+    EXPECT_EQ(mechanism.aerosol.has_value(), example.has_aerosol) << example.path;
+    if (mechanism.aerosol)
+    {
+      EXPECT_EQ(mechanism.aerosol->representations.size(), 3) << example.path;
+      EXPECT_EQ(mechanism.aerosol->processes.size(), 3) << example.path;
+      EXPECT_EQ(mechanism.aerosol->constraints.size(), 3) << example.path;
+    }
+
+    EXPECT_EQ(mechanism.emissions.has_value(), example.has_emissions) << example.path;
+    if (mechanism.emissions)
+      EXPECT_EQ(mechanism.emissions->sources.size(), 1) << example.path;
   }
 }
 
@@ -45,8 +107,8 @@ TEST(Parse, ReportsMissingFile)
   {
     auto parsed = Parse("examples/_missing_configuration" + extension);
     EXPECT_FALSE(parsed);
-    ASSERT_EQ(parsed.error().size(), 1);
-    EXPECT_EQ(parsed.error()[0].first, ErrorCode::FileNotFound);
+    ASSERT_EQ(parsed.errors.size(), 1);
+    EXPECT_EQ(parsed.errors[0].code, ErrorCode::FileNotFound);
   }
 }
 
@@ -56,7 +118,7 @@ TEST(Parse, ReportsUnsupportedVersion)
   EXPECT_FALSE(parsed);
 
   bool found_invalid_version = false;
-  for (const auto& [code, message] : parsed.error())
+  for (const auto& [code, message, path] : parsed.errors)
   {
     if (code == ErrorCode::InvalidVersion)
       found_invalid_version = true;
@@ -71,18 +133,19 @@ TEST(Parse, ParsesV0DirectoryConfiguration)
   auto parsed = Parse(std::filesystem::path("examples/v0/"));
   EXPECT_TRUE(parsed);
   if (parsed)
-    EXPECT_EQ(parsed->version.major, 0);
+    EXPECT_EQ(parsed.mechanism->version.major, 0);
 }
 
-TEST(Parse, ParsesCamCloudChemistryAerosolConfiguration)
+static void ExpectCamCloudChemistry(const std::string& path)
 {
-  auto parsed = Parse("examples/v1/cam_cloud_chemistry.json");
+  SCOPED_TRACE(path);
+  auto parsed = Parse(path);
   if (!parsed)
-    for (const auto& [code, message] : parsed.error())
+    for (const auto& [code, message, path] : parsed.errors)
       std::cout << message << std::endl;
   ASSERT_TRUE(parsed);
 
-  const Mechanism& mechanism = *parsed;
+  const Mechanism& mechanism = *parsed.mechanism;
   EXPECT_EQ(mechanism.version.major, 1);
   EXPECT_EQ(mechanism.name, "CAM Cloud Chemistry");
   EXPECT_EQ(mechanism.species.size(), 10u);
@@ -131,6 +194,12 @@ TEST(Parse, ParsesCamCloudChemistryAerosolConfiguration)
   EXPECT_EQ(linear.terms[0].phase, "gas");
   EXPECT_EQ(linear.terms[0].name, "SO2");
 }
+
+TEST(Parse, ParsesCamCloudChemistryAerosolConfiguration)
+{
+  ExpectCamCloudChemistry("examples/v1/cam_cloud_chemistry.json");
+  ExpectCamCloudChemistry("examples/v1/cam_cloud_chemistry.yaml");
+}
 TEST(Parse, ParsesV1JsonString)
 {
   std::string config = R"(
@@ -165,14 +234,14 @@ TEST(Parse, ParsesV1JsonString)
   EXPECT_TRUE(parsed);
   if (parsed)
   {
-    EXPECT_EQ(parsed->version.major, 1);
-    EXPECT_EQ(parsed->species.size(), 1);
-    EXPECT_EQ(parsed->phases.size(), 1);
-    EXPECT_EQ(parsed->reactions.arrhenius.size(), 1);
+    EXPECT_EQ(parsed.mechanism->version.major, 1);
+    EXPECT_EQ(parsed.mechanism->species.size(), 1);
+    EXPECT_EQ(parsed.mechanism->phases.size(), 1);
+    EXPECT_EQ(parsed.mechanism->reactions.arrhenius.size(), 1);
   }
   else
   {
-    for (const auto& [code, message] : parsed.error())
+    for (const auto& [code, message, path] : parsed.errors)
       std::cout << message << " " << ErrorCodeToString(code) << std::endl;
   }
 }
@@ -211,14 +280,14 @@ TEST(Parse, ParsesV11JsonString)
   EXPECT_TRUE(parsed);
   if (parsed)
   {
-    EXPECT_EQ(parsed->version.major, 1);
-    EXPECT_EQ(parsed->species.size(), 1);
-    EXPECT_EQ(parsed->phases.size(), 1);
-    EXPECT_EQ(parsed->reactions.arrhenius.size(), 1);
+    EXPECT_EQ(parsed.mechanism->version.major, 1);
+    EXPECT_EQ(parsed.mechanism->species.size(), 1);
+    EXPECT_EQ(parsed.mechanism->phases.size(), 1);
+    EXPECT_EQ(parsed.mechanism->reactions.arrhenius.size(), 1);
   }
   else
   {
-    for (const auto& [code, message] : parsed.error())
+    for (const auto& [code, message, path] : parsed.errors)
       std::cout << message << " " << ErrorCodeToString(code) << std::endl;
   }
 }
@@ -245,14 +314,14 @@ reactions:
   EXPECT_TRUE(parsed);
   if (parsed)
   {
-    EXPECT_EQ(parsed->version.major, 1);
-    EXPECT_EQ(parsed->species.size(), 1);
-    EXPECT_EQ(parsed->phases.size(), 1);
-    EXPECT_EQ(parsed->reactions.arrhenius.size(), 1);
+    EXPECT_EQ(parsed.mechanism->version.major, 1);
+    EXPECT_EQ(parsed.mechanism->species.size(), 1);
+    EXPECT_EQ(parsed.mechanism->phases.size(), 1);
+    EXPECT_EQ(parsed.mechanism->reactions.arrhenius.size(), 1);
   }
   else
   {
-    for (const auto& [code, message] : parsed.error())
+    for (const auto& [code, message, path] : parsed.errors)
       std::cout << message << " " << ErrorCodeToString(code) << std::endl;
   }
 }
@@ -279,14 +348,14 @@ reactions:
   EXPECT_TRUE(parsed);
   if (parsed)
   {
-    EXPECT_EQ(parsed->version.major, 1);
-    EXPECT_EQ(parsed->species.size(), 1);
-    EXPECT_EQ(parsed->phases.size(), 1);
-    EXPECT_EQ(parsed->reactions.arrhenius.size(), 1);
+    EXPECT_EQ(parsed.mechanism->version.major, 1);
+    EXPECT_EQ(parsed.mechanism->species.size(), 1);
+    EXPECT_EQ(parsed.mechanism->phases.size(), 1);
+    EXPECT_EQ(parsed.mechanism->reactions.arrhenius.size(), 1);
   }
   else
   {
-    for (const auto& [code, message] : parsed.error())
+    for (const auto& [code, message, path] : parsed.errors)
       std::cout << message << " " << ErrorCodeToString(code) << std::endl;
   }
 }

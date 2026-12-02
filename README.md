@@ -12,7 +12,7 @@ An attempt at defining a model-independent configuration schema for atmospheric 
 
 Copyright (C) 2017–2026 University Corporation for Atmospheric Research, University of Illinois at Urbana–Champaign, Barcelona Supercomputing Center
 
-The configuration documentation can be found [here](https://ncar.github.io/MechanismConfiguration/).
+The documentation is at [mechanismconfiguration.readthedocs.io](https://mechanismconfiguration.readthedocs.io/).
 
 ## Usage
 
@@ -30,26 +30,33 @@ using namespace mechanism_configuration;
 
 void print_errors(const Errors& errors)
 {
-  for (const auto& [code, message] : errors)
-    std::cerr << "  [" << ErrorCodeToString(code) << "] " << message << '\n';
+  for (const auto& [code, message, path] : errors)
+  {
+    std::cerr << "  [" << ErrorCodeToString(code) << "] " << message;
+    // The JSON Pointer to the object that causes the error, when the error has a document
+    if (path)
+      std::cerr << " (at '" << *path << "')";
+    std::cerr << '\n';
+  }
 }
 
 int main()
 {
   int status = 0;
 
-  // 1) Parse from a file (YAML or JSON; v0 or v1). Returns std::expected<Mechanism, Errors>
-  //    with both structural and semantic errors reported.
+  // 1) Parse from a file (YAML or JSON; v0 or v1). The result has as much of the mechanism as
+  //    the parser can build, and all the structural and semantic errors. It converts to true
+  //    only when there are no errors.
   if (auto parsed = Parse("examples/v1/full_configuration.yaml"))
   {
-    const Mechanism& mechanism = *parsed;
+    const Mechanism& mechanism = *parsed.mechanism;
     std::cout << "Parsed '" << mechanism.name << "': " << mechanism.species.size()
               << " species, " << mechanism.reactions.arrhenius.size() << " Arrhenius reactions\n";
   }
   else
   {
     std::cerr << "Failed to parse file:\n";
-    print_errors(parsed.error());
+    print_errors(parsed.errors);
     status = 1;
   }
 
@@ -82,10 +89,12 @@ int main()
 
 ## Building the Documentation
 
-With python and pip installed, go to the `docs/` folder and run:
+The documentation needs Python and [Doxygen](https://www.doxygen.nl/). From the root of the repository, run:
 ```
-pip install -r requirements.txt
-make html
+pip install -r docs/requirements.txt
+mkdir build && cd build
+cmake -DMECH_CONFIG_BUILD_DOCS=ON ..
+make docs
 ```
 
-Then, you can navigate to `docs/build/html/index.html` in a browser to view the documentation.
+Then open `build/docs/sphinx/index.html` in a browser.

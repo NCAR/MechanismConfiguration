@@ -19,7 +19,9 @@ namespace mechanism_configuration::v0
       keys::TYPE, keys::REACTANTS, keys::ALKOXY_PRODUCTS, keys::NITRATE_PRODUCTS, keys::X, keys::Y, keys::A0, keys::n
     };
 
-    auto validate = CheckSchema(object, required, {});
+    std::vector<std::string_view> optional = { keys::MUSICA_NAME };
+
+    auto validate = CheckSchema(object, required, optional);
     errors.insert(errors.end(), validate.begin(), validate.end());
     if (validate.empty())
     {
@@ -52,6 +54,9 @@ namespace mechanism_configuration::v0
       parameters.reactants = reactants;
       parameters.alkoxy_products = alkoxy_products;
       parameters.nitrate_products = nitrate_products;
+
+      if (object[keys::MUSICA_NAME])
+        parameters.name = object[keys::MUSICA_NAME].as<std::string>();
 
       mechanism.reactions.branched.push_back(parameters);
     }

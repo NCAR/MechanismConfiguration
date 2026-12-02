@@ -17,7 +17,7 @@ TEST(ParserBase, CanParseValidTroeReaction)
   {
     auto parsed = Parse(std::string("v1_unit_configs/reactions/troe/valid") + extension);
     EXPECT_TRUE(parsed);
-    Mechanism mechanism = *parsed;
+    Mechanism mechanism = *parsed.mechanism;
 
     EXPECT_EQ(mechanism.reactions.troe.size(), 2);
 
@@ -37,14 +37,11 @@ TEST(ParserBase, CanParseValidTroeReaction)
     EXPECT_EQ(mechanism.reactions.troe[0].products[0].name, "C");
     EXPECT_EQ(mechanism.reactions.troe[0].products[0].coefficient, 1);
     EXPECT_EQ(mechanism.reactions.troe[0].unknown_properties.size(), 1);
-    if (extension == ".json")
-    {
-      EXPECT_EQ(mechanism.reactions.troe[0].unknown_properties["__my object"], "{a: 1.0}");
-    }
-    else
-    {
-      EXPECT_EQ(mechanism.reactions.troe[0].unknown_properties["__my object"], "a: 1.0");
-    }
+    // A nested object keeps its structure, and JSON and YAML give the same result
+    const auto& my_object = mechanism.reactions.troe[0].unknown_properties["__my object"];
+    ASSERT_TRUE(my_object.IsObject());
+    EXPECT_EQ(my_object.AsObject().size(), 1);
+    EXPECT_EQ(my_object.AsObject().at("a").AsDouble(), 1.0);
 
     EXPECT_EQ(mechanism.reactions.troe[1].name, "my troe");
     EXPECT_EQ(mechanism.reactions.troe[1].gas_phase, "gas");
@@ -78,11 +75,11 @@ TEST(ParserBase, TroeDetectsUnknownSpecies)
     std::string file = std::string("v1_unit_configs/reactions/troe/unknown_species") + extension;
     auto parsed = Parse(file);
     EXPECT_FALSE(parsed);
-    EXPECT_EQ(parsed.error().size(), 1);
-    EXPECT_EQ(parsed.error()[0].first, ErrorCode::ReactionRequiresUnknownSpecies);
-    for (auto& error : parsed.error())
+    EXPECT_EQ(parsed.errors.size(), 1);
+    EXPECT_EQ(parsed.errors[0].code, ErrorCode::ReactionRequiresUnknownSpecies);
+    for (auto& error : parsed.errors)
     {
-      std::cout << error.second << " " << ErrorCodeToString(error.first) << std::endl;
+      std::cout << error.message << " " << ErrorCodeToString(error.code) << std::endl;
     }
   }
 }
@@ -95,12 +92,14 @@ TEST(ParserBase, TroeDetectsBadReactionComponent)
     std::string file = std::string("v1_unit_configs/reactions/troe/bad_reaction_component") + extension;
     auto parsed = Parse(file);
     EXPECT_FALSE(parsed);
-    EXPECT_EQ(parsed.error().size(), 2);
-    EXPECT_EQ(parsed.error()[0].first, ErrorCode::RequiredKeyNotFound);
-    EXPECT_EQ(parsed.error()[1].first, ErrorCode::InvalidKey);
-    for (auto& error : parsed.error())
+    EXPECT_EQ(parsed.errors.size(), 3);
+    EXPECT_EQ(parsed.errors[0].code, ErrorCode::RequiredKeyNotFound);
+    EXPECT_EQ(parsed.errors[1].code, ErrorCode::InvalidKey);
+    // The item cannot be built, so the parser leaves it out.
+    EXPECT_EQ(parsed.errors[2].code, ErrorCode::ItemLeftOut);
+    for (auto& error : parsed.errors)
     {
-      std::cout << error.second << " " << ErrorCodeToString(error.first) << std::endl;
+      std::cout << error.message << " " << ErrorCodeToString(error.code) << std::endl;
     }
   }
 }
@@ -113,11 +112,11 @@ TEST(ParserBase, TroeDetectsUnknownPhase)
     std::string file = std::string("v1_unit_configs/reactions/troe/missing_phase") + extension;
     auto parsed = Parse(file);
     EXPECT_FALSE(parsed);
-    EXPECT_EQ(parsed.error().size(), 1);
-    EXPECT_EQ(parsed.error()[0].first, ErrorCode::UnknownPhase);
-    for (auto& error : parsed.error())
+    EXPECT_EQ(parsed.errors.size(), 1);
+    EXPECT_EQ(parsed.errors[0].code, ErrorCode::UnknownPhase);
+    for (auto& error : parsed.errors)
     {
-      std::cout << error.second << " " << ErrorCodeToString(error.first) << std::endl;
+      std::cout << error.message << " " << ErrorCodeToString(error.code) << std::endl;
     }
   }
 }

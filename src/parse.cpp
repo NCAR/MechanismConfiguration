@@ -26,12 +26,13 @@ namespace mechanism_configuration
     std::optional<ErrorLocation> location;
   };
 
-  std::expected<DetectedVersion, Errors> GetVersion(const std::filesystem::path& config_path)
+  // Gives no version, and adds to `errors`, when the file does not exist or cannot be read.
+  std::optional<DetectedVersion> GetVersion(const std::filesystem::path& config_path, Errors& errors)
   {
     if (!std::filesystem::exists(config_path))
     {
-      return std::unexpected(Errors{
-          { ErrorCode::FileNotFound, mc_fmt::format("Configuration file '{}' does not exist.", config_path.string()) } });
+      errors.push_back({ ErrorCode::FileNotFound, "Configuration file '" + config_path.string() + "' does not exist." });
+      return std::nullopt;
     }
 
     if (std::filesystem::exists(config_path) && std::filesystem::is_directory(config_path))
@@ -46,8 +47,9 @@ namespace mechanism_configuration
     }
     catch (const YAML::Exception& e)
     {
-      return std::unexpected(Errors{
-          { ErrorCode::UnexpectedError, mc_fmt::format("Failed to parse '{}': {}", config_path.string(), e.what()) } });
+      errors.push_back(
+          { ErrorCode::UnexpectedError, "Failed to parse '" + config_path.string() + "': " + std::string(e.what()) });
+      return std::nullopt;
     }
 
     // The version field is version-agnostic (it's how we dispatch), so read it literally
@@ -63,13 +65,14 @@ namespace mechanism_configuration
                             ErrorLocation{ version_node.Mark().line, version_node.Mark().column } };
   }
 
-  std::expected<Mechanism, Errors> Parse(const std::filesystem::path& config_path)
+  ParseResult Parse(const std::filesystem::path& config_path)
   {
-    auto version = GetVersion(config_path);
+    Errors errors;
+    auto version = GetVersion(config_path, errors);
 
     if (!version)
     {
-      return std::unexpected(std::move(version.error()));
+      return ParseResult{ std::nullopt, std::move(errors) };
     }
 
     switch (version->version.major)
@@ -82,15 +85,14 @@ namespace mechanism_configuration
         // file and the version field has a location; point the error at it (path:line:col).
         const std::string body =
             version->location
-                ? mc_fmt::format(
-                      "{} error: Unsupported version number '{}'.", *version->location, version->version.to_string())
-                : mc_fmt::format("error: Unsupported version number '{}'.", version->version.to_string());
-        return std::unexpected(Errors{ { ErrorCode::InvalidVersion, config_path.string() + ":" + body } });
+                ? ToString(*version->location) + " error: Unsupported version number '" + version->version.to_string() + "'."
+                : "error: Unsupported version number '" + version->version.to_string() + "'.";
+        return ParseResult{ std::nullopt, { { ErrorCode::InvalidVersion, config_path.string() + ":" + body, "/version" } } };
       }
     }
   }
 
-  std::expected<Mechanism, Errors> ParseFromString(const std::string& config)
+  ParseResult ParseFromString(const std::string& config)
   {
     // only v1 supports parsing from a string, so we must first detect the version from the string
     YAML::Node object;
@@ -99,20 +101,25 @@ namespace mechanism_configuration
       object = YAML::Load(config);
       if (!object["version"])
       {
-        return std::unexpected(Errors{ { ErrorCode::InvalidVersion, "error: Unsupported version number '0.0.0'." } });
+        // The document has no version key, so the error points to the whole document.
+        return ParseResult{ std::nullopt,
+                            { { ErrorCode::InvalidVersion, "error: Unsupported version number '0.0.0'.", "" } } };
       }
       const Version version(object["version"].as<std::string>());
       if (version.major != 1)
       {
-        return std::unexpected(Errors{
-            { ErrorCode::InvalidVersion, mc_fmt::format("error: Unsupported version number '{}'.", version.to_string()) } });
+        return ParseResult{
+          std::nullopt,
+          { { ErrorCode::InvalidVersion, "error: Unsupported version number '" + version.to_string() + "'.", "/version" } }
+        };
       }
       return v1::Parser{}.Parse(config);
     }
     catch (const YAML::Exception& e)
     {
-      return std::unexpected(
-          Errors{ { ErrorCode::UnexpectedError, mc_fmt::format("Failed to parse configuration string: {}", e.what()) } });
+      return ParseResult{
+        std::nullopt, { { ErrorCode::UnexpectedError, "Failed to parse configuration string: " + std::string(e.what()) } }
+      };
     }
   }
 

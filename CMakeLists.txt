@@ -6,7 +6,7 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # must be on the same line so that pyproject.toml can correctly identify the version
-project(mechanism_configuration VERSION 2.1.0 LANGUAGES CXX)
+project(mechanism_configuration VERSION 2.2.0 LANGUAGES CXX)
 
 if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE "Release" CACHE STRING
@@ -25,9 +25,9 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 set(CMAKE_MODULE_PATH "${CMAKE_MODULE_PATH};${PROJECT_SOURCE_DIR}/cmake")
 
 option(MECH_CONFIG_ENABLE_TESTS "Build the tests" ON)
+option(MECH_CONFIG_BUILD_DOCS "Build the documentation" OFF)
 option(MECH_CONFIG_BUILD_SHARED_LIBS "Build shared libraries" OFF)
 option(MECH_CONFIG_ENABLE_COVERAGE "Enable code coverage output" OFF)
-option(MECH_CONFIG_USE_FMT "Use {fmt} library instead of std::format" OFF)
 option(MECH_CONFIG_COMPILE_WARNING_AS_ERROR "Treat compiler warnings as errors for mechanism configuration targets" OFF)
 
 set(MECH_CONFIG_INSTALL_INCLUDE_DIR ${CMAKE_INSTALL_INCLUDEDIR})
@@ -55,6 +55,10 @@ endif()
 # project source code
 
 add_subdirectory(src)
+
+if(MECH_CONFIG_BUILD_DOCS)
+  add_subdirectory(docs)
+endif()
 
 ################################################################################
 # Tests

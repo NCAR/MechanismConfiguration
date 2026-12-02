@@ -17,7 +17,7 @@ TEST(ParserBase, CanParseValidFirstOrderLossReaction)
   {
     auto parsed = Parse(std::string("v1_unit_configs/reactions/first_order_loss/valid") + extension);
     EXPECT_TRUE(parsed);
-    Mechanism mechanism = *parsed;
+    Mechanism mechanism = *parsed.mechanism;
 
     EXPECT_EQ(mechanism.reactions.first_order_loss.size(), 2);
 
@@ -45,11 +45,11 @@ TEST(ParserBase, FirstOrderLossDetectsUnknownSpecies)
     std::string file = std::string("v1_unit_configs/reactions/first_order_loss/unknown_species") + extension;
     auto parsed = Parse(file);
     EXPECT_FALSE(parsed);
-    EXPECT_EQ(parsed.error().size(), 1);
-    EXPECT_EQ(parsed.error()[0].first, ErrorCode::ReactionRequiresUnknownSpecies);
-    for (auto& error : parsed.error())
+    EXPECT_EQ(parsed.errors.size(), 1);
+    EXPECT_EQ(parsed.errors[0].code, ErrorCode::ReactionRequiresUnknownSpecies);
+    for (auto& error : parsed.errors)
     {
-      std::cout << error.second << " " << ErrorCodeToString(error.first) << std::endl;
+      std::cout << error.message << " " << ErrorCodeToString(error.code) << std::endl;
     }
   }
 }
@@ -62,12 +62,14 @@ TEST(ParserBase, FirstOrderLossDetectsBadReactionComponent)
     std::string file = std::string("v1_unit_configs/reactions/first_order_loss/bad_reaction_component") + extension;
     auto parsed = Parse(file);
     EXPECT_FALSE(parsed);
-    EXPECT_EQ(parsed.error().size(), 2);
-    EXPECT_EQ(parsed.error()[0].first, ErrorCode::RequiredKeyNotFound);
-    EXPECT_EQ(parsed.error()[1].first, ErrorCode::InvalidKey);
-    for (auto& error : parsed.error())
+    EXPECT_EQ(parsed.errors.size(), 3);
+    EXPECT_EQ(parsed.errors[0].code, ErrorCode::RequiredKeyNotFound);
+    EXPECT_EQ(parsed.errors[1].code, ErrorCode::InvalidKey);
+    // The item cannot be built, so the parser leaves it out.
+    EXPECT_EQ(parsed.errors[2].code, ErrorCode::ItemLeftOut);
+    for (auto& error : parsed.errors)
     {
-      std::cout << error.second << " " << ErrorCodeToString(error.first) << std::endl;
+      std::cout << error.message << " " << ErrorCodeToString(error.code) << std::endl;
     }
   }
 }
@@ -80,11 +82,11 @@ TEST(ParserBase, FirstOrderLossDetectsUnknownPhase)
     std::string file = std::string("v1_unit_configs/reactions/first_order_loss/missing_phase") + extension;
     auto parsed = Parse(file);
     EXPECT_FALSE(parsed);
-    EXPECT_EQ(parsed.error().size(), 1);
-    EXPECT_EQ(parsed.error()[0].first, ErrorCode::UnknownPhase);
-    for (auto& error : parsed.error())
+    EXPECT_EQ(parsed.errors.size(), 1);
+    EXPECT_EQ(parsed.errors[0].code, ErrorCode::UnknownPhase);
+    for (auto& error : parsed.errors)
     {
-      std::cout << error.second << " " << ErrorCodeToString(error.first) << std::endl;
+      std::cout << error.message << " " << ErrorCodeToString(error.code) << std::endl;
     }
   }
 }
@@ -97,11 +99,11 @@ TEST(ParserBase, FirstOrderLossDetectsMoreThanOneSpecies)
     std::string file = std::string("v1_unit_configs/reactions/first_order_loss/too_many_reactants") + extension;
     auto parsed = Parse(file);
     EXPECT_FALSE(parsed);
-    EXPECT_EQ(parsed.error().size(), 1);
-    EXPECT_EQ(parsed.error()[0].first, ErrorCode::TooManyReactionComponents);
-    for (auto& error : parsed.error())
+    EXPECT_EQ(parsed.errors.size(), 1);
+    EXPECT_EQ(parsed.errors[0].code, ErrorCode::TooManyReactionComponents);
+    for (auto& error : parsed.errors)
     {
-      std::cout << error.second << " " << ErrorCodeToString(error.first) << std::endl;
+      std::cout << error.message << " " << ErrorCodeToString(error.code) << std::endl;
     }
   }
 }
@@ -113,7 +115,7 @@ TEST(ParserBase, CanParseValidFirstOrderLossReactionWithProducts)
   {
     auto parsed = Parse(std::string("v1_unit_configs/reactions/first_order_loss/products") + extension);
     EXPECT_TRUE(parsed);
-    Mechanism mechanism = *parsed;
+    Mechanism mechanism = *parsed.mechanism;
 
     EXPECT_EQ(mechanism.reactions.first_order_loss.size(), 2);
 

@@ -2,7 +2,8 @@ camp-data:
 - name: Valid user-defined reaction
   reactions:
   - MUSICA name: foo
-    __my comment: {}
+    __my comment:
+      k0_A: 6.9e-33
     products:
       baz:
         yield: 1.4

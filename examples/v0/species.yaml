@@ -3,6 +3,8 @@ camp-data:
   type: CHEM_SPEC
 - name: bar
   type: CHEM_SPEC
+  molecular weight [kg mol-1]: 0.025
+  diffusion coefficient [m2 s-1]: 1.0e-5
 - name: buz
   type: CHEM_SPEC
 - name: quuz

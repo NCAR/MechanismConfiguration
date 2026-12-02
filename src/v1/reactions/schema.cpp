@@ -5,6 +5,7 @@
 #include "detail/v1/reactions/schema.hpp"
 
 #include "detail/error_format.hpp"
+#include "detail/json_pointer.hpp"
 #include "detail/schema.hpp"
 #include "detail/v1/keys.hpp"
 #include "detail/v1/reactions/parsers.hpp"
@@ -39,20 +40,29 @@ namespace mechanism_configuration::v1
     return errors;
   }
 
-  Errors CheckReactionsSchema(const YAML::Node& reactions_list)
+  Errors CheckReactionsSchema(const YAML::Node& reactions_list, const std::string& path)
   {
     Errors errors;
 
     auto& parsers = GetReactionParserMap();
 
-    std::vector<std::pair<YAML::Node, IReactionParser*>> valid_reactions;
+    struct ValidReaction
+    {
+      YAML::Node node;
+      std::string path;
+      IReactionParser* parser;
+    };
+    std::vector<ValidReaction> valid_reactions;
 
+    std::size_t index = 0;
     for (const auto& object : reactions_list)
     {
+      const std::string reaction_path = ItemPath(reactions_list, path, index++);
+      const ItemErrorPath item_path(errors, reaction_path);
       if (!object[keys::type])
       {
         ErrorLocation error_location{ object.Mark().line, object.Mark().column };
-        std::string message = mc_fmt::format("{} error: Missing 'type' object in reaction.", error_location);
+        std::string message = ToString(error_location) + " error: Missing 'type' object in reaction.";
         errors.push_back({ ErrorCode::RequiredKeyNotFound, message });
         continue;
       }
@@ -65,20 +75,21 @@ namespace mechanism_configuration::v1
         const auto& node = object[keys::type];
         ErrorLocation error_location{ node.Mark().line, node.Mark().column };
 
-        std::string message = mc_fmt::format("{} error: Unknown reaction type '{}' found.", error_location, type);
+        std::string message = ToString(error_location) + " error: Unknown reaction type '" + type + "' found.";
 
         errors.push_back({ ErrorCode::UnknownType, message });
 
         continue;
       }
-      valid_reactions.emplace_back(object, it->second.get());
+      valid_reactions.push_back({ object, reaction_path, it->second.get() });
     }
 
     if (!errors.empty())
       return errors;
 
-    for (const auto& [reaction_node, parser] : valid_reactions)
+    for (const auto& [reaction_node, reaction_path, parser] : valid_reactions)
     {
+      const ItemErrorPath item_path(errors, reaction_path);
       auto schema_errors = parser->CheckSchema(reaction_node);
       if (!schema_errors.empty())
       {

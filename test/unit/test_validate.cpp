@@ -94,7 +94,7 @@ namespace
 
   bool HasCode(const Errors& errors, ErrorCode code)
   {
-    for (const auto& [c, m] : errors)
+    for (const auto& [c, m, p] : errors)
       if (c == code)
         return true;
     return false;
@@ -138,17 +138,48 @@ TEST(Validate, DetectsReactantNotInReactionPhase)
   EXPECT_TRUE(HasCode(errors, ErrorCode::RequestedSpeciesNotRegisteredInPhase));
 }
 
-// Products may reference species from any phase.
-TEST(Validate, AllowsCrossPhaseProduct)
+TEST(Validate, DetectsProductNotInReactionPhase)
 {
   Mechanism m = BaseMechanism();
   types::Arrhenius rxn;
   rxn.gas_phase = "gas";
   rxn.reactants = { component("A") };
-  rxn.products = { component("C") };  // C lives in aqueous; allowed as a product
+  rxn.products = { component("C") };  // C is known, but only in the aqueous phase
   m.reactions.arrhenius = { rxn };
 
+  EXPECT_TRUE(HasCode(Validate(m), ErrorCode::RequestedSpeciesNotRegisteredInPhase));
+}
+
+TEST(Validate, DetectsSurfaceSpeciesWithoutMolecularWeight)
+{
+  Mechanism m = BaseMechanism();
+  types::Surface rxn;
+  rxn.gas_phase = "gas";
+  rxn.gas_phase_species = component("A");  // A has no molecular weight
+  rxn.gas_phase_products = { component("B") };
+  m.reactions.surface = { rxn };
+  EXPECT_TRUE(HasCode(Validate(m), ErrorCode::RequiredKeyNotFound));
+
+  m.species[0].molecular_weight = 0.05;
   EXPECT_TRUE(Validate(m).empty());
+}
+
+// The parser checks this too, but a Photolysis made in code can have more than one reactant.
+TEST(Validate, DetectsPhotolysisWithMoreThanOneReactant)
+{
+  Mechanism m = BaseMechanism();
+  types::Photolysis rxn;
+  rxn.gas_phase = "gas";
+  rxn.reactants = { component("A") };
+  rxn.products = { component("B") };
+  m.reactions.photolysis = { rxn };
+  EXPECT_TRUE(Validate(m).empty());
+
+  m.reactions.photolysis[0].reactants.push_back(component("B"));
+  auto errors = Validate(m);
+  ASSERT_EQ(errors.size(), 1);
+  EXPECT_EQ(errors[0].code, ErrorCode::TooManyReactionComponents);
+  EXPECT_EQ(errors[0].path, "/reactions/photolysis/0/reactants/1");
 }
 
 TEST(Validate, DetectsDuplicateSpecies)
@@ -168,6 +199,38 @@ TEST(Validate, DetectsUnknownPhase)
   m.reactions.arrhenius = { rxn };
 
   EXPECT_TRUE(HasCode(Validate(m), ErrorCode::UnknownPhase));
+}
+
+TEST(Validate, AcceptsValidTernaryChemicalActivationJPL19)
+{
+  Mechanism m = BaseMechanism();
+  types::TernaryChemicalActivationJPL19 rxn;
+  rxn.gas_phase = "gas";
+  rxn.reactants = { component("A") };
+  rxn.products = { component("B") };
+  m.reactions.ternary_chemical_activation_jpl19 = { rxn };
+
+  EXPECT_TRUE(Validate(m).empty());
+}
+
+TEST(Validate, DetectsInvalidTernaryChemicalActivationJPL19)
+{
+  Mechanism m = BaseMechanism();
+  types::TernaryChemicalActivationJPL19 unknown_species;
+  unknown_species.gas_phase = "gas";
+  unknown_species.reactants = { component("Z") };  // not in the species list
+  types::TernaryChemicalActivationJPL19 wrong_phase;
+  wrong_phase.gas_phase = "gas";
+  wrong_phase.reactants = { component("C") };  // C is known, but only in the aqueous phase
+  types::TernaryChemicalActivationJPL19 unknown_phase;
+  unknown_phase.gas_phase = "stratosphere";  // no such phase
+  unknown_phase.reactants = { component("A") };
+  m.reactions.ternary_chemical_activation_jpl19 = { unknown_species, wrong_phase, unknown_phase };
+
+  auto errors = Validate(m);
+  EXPECT_TRUE(HasCode(errors, ErrorCode::ReactionRequiresUnknownSpecies));
+  EXPECT_TRUE(HasCode(errors, ErrorCode::RequestedSpeciesNotRegisteredInPhase));
+  EXPECT_TRUE(HasCode(errors, ErrorCode::UnknownPhase));
 }
 
 namespace

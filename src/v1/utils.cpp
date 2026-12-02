@@ -4,11 +4,12 @@
 
 #include "detail/v1/utils.hpp"
 
+#include "detail/json_pointer.hpp"
+#include "detail/property_value.hpp"
 #include "detail/schema.hpp"
 #include "detail/v1/keys.hpp"
 
 #include <mechanism_configuration/errors.hpp>
-#include <mechanism_configuration/format_compat.hpp>
 
 #include <functional>
 #include <unordered_set>
@@ -26,6 +27,11 @@ namespace mechanism_configuration::v1
     return sequence;
   }
 
+  std::string ItemPath(const YAML::Node& node, const std::string& path, std::size_t index)
+  {
+    return node.IsSequence() ? ChildPath(path, index) : path;
+  }
+
   std::string GetComponentName(const YAML::Node& component)
   {
     // A component may be given as a bare string (shorthand for its name),
@@ -41,13 +47,13 @@ namespace mechanism_configuration::v1
   {
     for (auto& error : errors)
     {
-      error.second = config_path + ":" + error.second;
+      error.message = config_path + ":" + error.message;
     }
   }
 
-  std::unordered_map<std::string, std::string> GetComments(const YAML::Node& object)
+  types::UnknownProperties GetComments(const YAML::Node& object)
   {
-    std::unordered_map<std::string, std::string> unknown_properties;
+    types::UnknownProperties unknown_properties;
     const std::string comment_start = "__";
 
     for (const auto& key : object)
@@ -57,21 +63,10 @@ namespace mechanism_configuration::v1
       // Check if the key starts with the comment prefix
       if (key_str.compare(0, comment_start.size(), comment_start) == 0)
       {
-        // Check if the value is a YAML node
-        if (key.second.IsScalar())
-        {
-          unknown_properties[key_str] = key.second.as<std::string>();
-        }
-        else
-        {
-          std::stringstream ss;
-          ss << key.second;
-          unknown_properties[key_str] = ss.str();
-        }
+        unknown_properties[key_str] = ToPropertyValue(key.second);
       }
     }
 
-    // Return the map of extracted comments
     return unknown_properties;
   }
 

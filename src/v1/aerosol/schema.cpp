@@ -5,13 +5,12 @@
 #include "detail/v1/aerosol/schema.hpp"
 
 #include "detail/error_format.hpp"
+#include "detail/json_pointer.hpp"
 #include "detail/schema.hpp"
 #include "detail/v1/aerosol/keys.hpp"
 #include "detail/v1/keys.hpp"
 #include "detail/v1/reactions/schema.hpp"
 #include "detail/v1/utils.hpp"
-
-#include <mechanism_configuration/format_compat.hpp>
 
 #include <string>
 #include <string_view>
@@ -64,18 +63,21 @@ namespace mechanism_configuration::v1
     }
   }  // namespace
 
-  Errors CheckAerosolRepresentationsSchema(const YAML::Node& representations_list)
+  Errors CheckAerosolRepresentationsSchema(const YAML::Node& representations_list, const std::string& path)
   {
     Errors errors;
 
+    std::size_t index = 0;
     for (const auto& object : AsSequence(representations_list))
     {
+      const ItemErrorPath item_path(errors, ItemPath(representations_list, path, index++));
       // Every representation needs a type to dispatch the remaining required keys on.
       if (!object[keys::type])
       {
         ErrorLocation error_location{ object.Mark().line, object.Mark().column };
-        errors.push_back({ ErrorCode::RequiredKeyNotFound,
-                           mc_fmt::format("{} error: Missing 'type' object in aerosol representation.", error_location) });
+        errors.push_back(
+            { ErrorCode::RequiredKeyNotFound,
+              ToString(error_location) + " error: Missing 'type' object in aerosol representation." });
         continue;
       }
 
@@ -104,7 +106,7 @@ namespace mechanism_configuration::v1
         ErrorLocation error_location{ node.Mark().line, node.Mark().column };
         errors.push_back(
             { ErrorCode::UnknownType,
-              mc_fmt::format("{} error: Unknown aerosol representation type '{}' found.", error_location, type) });
+              ToString(error_location) + " error: Unknown aerosol representation type '" + type + "' found." });
         continue;
       }
 
@@ -115,18 +117,21 @@ namespace mechanism_configuration::v1
     return errors;
   }
 
-  Errors CheckAerosolProcessesSchema(const YAML::Node& processes_list)
+  Errors CheckAerosolProcessesSchema(const YAML::Node& processes_list, const std::string& path)
   {
     Errors errors;
 
+    std::size_t index = 0;
     for (const auto& object : AsSequence(processes_list))
     {
+      const ItemErrorPath item_path(errors, ItemPath(processes_list, path, index++));
       // Every entry needs a type to dispatch the remaining required keys on.
       if (!object[keys::type])
       {
         ErrorLocation error_location{ object.Mark().line, object.Mark().column };
-        errors.push_back({ ErrorCode::RequiredKeyNotFound,
-                           mc_fmt::format("{} error: Missing 'type' object in aerosol process.", error_location) });
+        errors.push_back(
+            { ErrorCode::RequiredKeyNotFound,
+              ToString(error_location) + " error: Missing 'type' object in aerosol process." });
         continue;
       }
 
@@ -253,21 +258,19 @@ namespace mechanism_configuration::v1
         {
           const auto& node = object[keys::diagnose_from_state];
           ErrorLocation error_location{ node.Mark().line, node.Mark().column };
-          nested_errors.push_back({ ErrorCode::MutuallyExclusiveOption,
-                                    mc_fmt::format(
-                                        "{} error: Mutually exclusive option of '{}' and '{}' found in '{}'.",
-                                        error_location,
-                                        keys::constant,
-                                        keys::diagnose_from_state,
-                                        type) });
+          nested_errors.push_back(
+              { ErrorCode::MutuallyExclusiveOption,
+                ToString(error_location) + " error: Mutually exclusive option of '" + std::string(keys::constant) +
+                    "' and '" + std::string(keys::diagnose_from_state) + "' found in '" + type + "'." });
         }
       }
       else
       {
         const auto& node = object[keys::type];
         ErrorLocation error_location{ node.Mark().line, node.Mark().column };
-        errors.push_back({ ErrorCode::UnknownType,
-                           mc_fmt::format("{} error: Unknown aerosol process type '{}' found.", error_location, type) });
+        errors.push_back(
+            { ErrorCode::UnknownType,
+              ToString(error_location) + " error: Unknown aerosol process type '" + type + "' found." });
         continue;
       }
 
