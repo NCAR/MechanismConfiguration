@@ -16,8 +16,8 @@ namespace mechanism_configuration::v0
     Errors errors;
 
     std::vector<std::string_view> required = { keys::TYPE, keys::REACTANTS, keys::PRODUCTS };
-    std::vector<std::string_view> optional = { keys::K0_A,   keys::K0_B,   keys::K0_C, keys::KINF_A,
-                                               keys::KINF_B, keys::KINF_C, keys::FC,   keys::N, keys::MUSICA_NAME };
+    std::vector<std::string_view> optional = { keys::K0_A,   keys::K0_B, keys::K0_C, keys::KINF_A,     keys::KINF_B,
+                                               keys::KINF_C, keys::FC,   keys::N,    keys::MUSICA_NAME };
 
     auto validate = CheckSchema(object, required, optional);
     errors.insert(errors.end(), validate.begin(), validate.end());
