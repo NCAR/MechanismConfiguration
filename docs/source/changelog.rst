@@ -1,8 +1,8 @@
 Changelog
 =========
 
-Unreleased
-----------
+Version 2.2.0
+-------------
 
 C++20
 ^^^^^
@@ -109,6 +109,15 @@ Other Changes
 - The ``examples/v1`` directory has a complete example for each minor version.
 - The documentation has new pages for the aerosol and emissions sections, an API reference,
   a getting started guide, and a contributors guide.
+- The ``v0`` parser now reads the ``MUSICA name`` of ``ARRHENIUS``, ``BRANCHED``, ``TROE``,
+  ``TERNARY_CHEMICAL_ACTIVATION``, and ``WENNBERG_TUNNELING`` reactions into the reaction name.
+- A ``v0`` ``USER_DEFINED`` reaction keeps its keys that start with ``__`` as unknown
+  properties.
+- The parser keeps the type and the nested structure of unknown properties.
+- ``Validate()`` now checks the number of reactants of a ``PHOTOLYSIS`` reaction, so it also
+  checks a ``Mechanism`` built in code.
+- The library no longer uses ``fmt``.
+- The equality operator of the property values now compiles with the NVIDIA compiler.
 
 Version 2.0.0
 -------------
