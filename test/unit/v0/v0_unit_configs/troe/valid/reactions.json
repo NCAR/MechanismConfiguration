@@ -26,6 +26,7 @@
             "bar": { "yield": 0.5 },
             "foo": { }
           },
+          "MUSICA name": "tag_BAR_BAZ",
           "k0_A": 32.1,
           "k0_B": -2.3,
           "k0_C": 102.3,

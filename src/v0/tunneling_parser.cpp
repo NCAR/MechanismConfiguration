@@ -15,7 +15,7 @@ namespace mechanism_configuration::v0
     Errors errors;
 
     std::vector<std::string_view> required = { keys::TYPE, keys::REACTANTS, keys::PRODUCTS };
-    std::vector<std::string_view> optional = { keys::A, keys::B, keys::C };
+    std::vector<std::string_view> optional = { keys::A, keys::B, keys::C, keys::MUSICA_NAME };
 
     auto validate = CheckSchema(object, required, optional);
     errors.insert(errors.end(), validate.begin(), validate.end());
@@ -53,6 +53,9 @@ namespace mechanism_configuration::v0
 
       parameters.reactants = reactants;
       parameters.products = products;
+      if (object[keys::MUSICA_NAME])
+        parameters.name = object[keys::MUSICA_NAME].as<std::string>();
+
       mechanism.reactions.tunneling.push_back(parameters);
     }
 
